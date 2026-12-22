@@ -16,7 +16,6 @@
 
 import { viewport } from './pdf-viewport.js';
 import { computeZoomBucket, ensureBitmap, ensureExactBitmap, ensurePreviewBitmap, getBestAvailableBitmap } from './page-bitmap-cache.js';
-import { firstViewPreviewScale } from './first-view-preview.js';
 import { tileCacheFindCovering, tileCacheGet, tileCacheSet } from './tile-cache.js';
 import { tileCoversViewport, tileCoversWithMargin, visiblePdfRegion } from './tile-coverage.js';
 import { rectNaarPagina, viewportGeometrie } from './weergave-rotatie.js';
@@ -162,9 +161,14 @@ export async function ensureBitmapForCurrentView() {
     // so a page that is slow in PDFium does not sit white until the real one
     // lands (first-view-preview.js). Requested before the real render, at the
     // same priority, so the queue runs it first. Never replaces the sharp one.
+    // The rule is loaded on demand (first views only) to keep the entry chunk
+    // within its budget.
     let sharpShown = false;
     if (!fallback) {
-        const previewScale = firstViewPreviewScale(viewport.pageW, viewport.pageH, useBucket);
+        let firstViewPreviewScale = null;
+        try { ({ firstViewPreviewScale } = await import('./first-view-preview.js')); } catch { /* no preview */ }
+        if (!isCurrent()) return;
+        const previewScale = firstViewPreviewScale && firstViewPreviewScale(viewport.pageW, viewport.pageH, useBucket);
         if (previewScale) {
             Promise.resolve(ensurePreviewBitmap(filePath, pageNum, rotation, previewScale)).then((preview) => {
                 if (sharpShown || !isCurrent() || !preview || !preview.bitmap) return;

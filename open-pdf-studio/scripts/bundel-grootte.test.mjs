@@ -60,8 +60,13 @@ const DIST = path.join(app, 'dist');
 // geïmporteerde lijnen, de stapgrootte van getalvelden en het doorsturen van
 // een EPUB naar zijn eigen lezer bij openen, opslaan en sluiten. De lezer zelf,
 // de omzetting en de vensters laden apart.
+// 22-12-2026, voorbeeld bij de eerste weergave van een trage pagina: gzip
+// 1393,1 KiB, net boven het budget (v2026.52.1 zelf zat er net onder). Erbij:
+// alleen de aansluiting in het renderpad (orchestrator, bitmapcache,
+// progressieve render); de regel en het tekenen onder de tegels laden apart
+// (first-view-preview.js).
 export const BUDGET_KB = 4285;
-export const BUDGET_GZIP_KB = 1393;
+export const BUDGET_GZIP_KB = 1394;
 
 /** Het pad (relatief aan dist/) van het module-script in index.html. */
 export function entryUitIndex(html) {

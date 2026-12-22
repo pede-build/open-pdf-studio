@@ -3,8 +3,31 @@ import assert from 'node:assert/strict';
 import {
   FIRST_VIEW_PREVIEW_AXIS_PX,
   firstViewPreviewScale,
+  paintPreviewUnderTiles,
   previewSourceRect,
 } from './first-view-preview.js';
+
+test('the preview goes under the tiles that have not landed, never over a landed one', () => {
+  const drawn = [];
+  const ctx = { drawImage: (_img, sx, sy, sw, sh, dx, dy, dw, dh) => drawn.push({ sx, sy, sw, sh, dx, dy, dw, dh }) };
+  const tiles = [
+    { px: 0, py: 0, pw: 1000, ph: 800 },
+    { px: 1000, py: 0, pw: 1000, ph: 800 },
+    { px: 0, py: 800, pw: 1000, ph: 800 },
+    { px: 1000, py: 800, pw: 1000, ph: 800 },
+  ];
+  const landed = new Set([tiles[1]]);
+  const n = paintPreviewUnderTiles(ctx, { width: 500, height: 400 }, tiles, landed, 2000, 1600);
+  assert.equal(n, 3);
+  assert.deepEqual(drawn.map((d) => [d.dx, d.dy]), [[0, 0], [0, 800], [1000, 800]]);
+  assert.deepEqual(drawn[2], { sx: 250, sy: 200, sw: 250, sh: 200, dx: 1000, dy: 800, dw: 1000, dh: 800 });
+});
+
+test('with every tile landed nothing is painted', () => {
+  const tiles = [{ px: 0, py: 0, pw: 10, ph: 10 }];
+  const ctx = { drawImage: () => assert.fail('painted over a landed tile') };
+  assert.equal(paintPreviewUnderTiles(ctx, { width: 5, height: 5 }, tiles, new Set(tiles), 10, 10), 0);
+});
 
 test('a large sheet at fit zoom gets a preview with a 768 px long side', () => {
   // 42 x 30 in sheet (3024 x 2160 pt) at fit zoom on a 1.25x screen.

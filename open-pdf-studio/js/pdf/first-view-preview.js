@@ -64,3 +64,25 @@ export function previewSourceRect(tile, fullW, fullH, previewW, previewH) {
   const ky = previewH / fullH;
   return { sx: tile.px * kx, sy: tile.py * ky, sw: tile.pw * kx, sh: tile.ph * ky };
 }
+
+/**
+ * Progressive path: paint the preview into the accumulator under every tile
+ * that has not landed yet (a landed tile is sharper and stays as it is).
+ *
+ * @param {{drawImage: Function}} ctx  2D context of the accumulator
+ * @param {{width:number, height:number}} preview  preview bitmap
+ * @param {Array<{px:number, py:number, pw:number, ph:number}>} tiles
+ * @param {Set<object>} landed  tiles already in the accumulator
+ * @param {number} fullW
+ * @param {number} fullH
+ * @returns {number} how many tiles got the preview
+ */
+export function paintPreviewUnderTiles(ctx, preview, tiles, landed, fullW, fullH) {
+  let painted = 0;
+  for (const t of tiles) {
+    if (landed.has(t)) continue;
+    const r = previewSourceRect(t, fullW, fullH, preview.width, preview.height);
+    try { ctx.drawImage(preview, r.sx, r.sy, r.sw, r.sh, t.px, t.py, t.pw, t.ph); painted++; } catch { /* skip tile */ }
+  }
+  return painted;
+}

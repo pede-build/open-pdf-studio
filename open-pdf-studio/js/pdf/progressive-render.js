@@ -379,7 +379,7 @@ export async function ensureProgressiveBitmapForCurrentView() {
   const { invoke } = await import('../core/platform.js');
   const { computeZoomBucket, getBestAvailableBitmap, getCachedBitmap, setCachedBitmapEntry, ensureBitmap, ensurePreviewBitmap } =
     await import('./page-bitmap-cache.js');
-  const { firstViewPreviewScale, previewSourceRect } = await import('./first-view-preview.js');
+  const { firstViewPreviewScale, paintPreviewUnderTiles } = await import('./first-view-preview.js');
   const { thinLinesOn } = await import('./thin-lines.js');
 
   if (!viewport.active || !viewport.filePath || viewport.pageType !== 'raster') return;
@@ -604,17 +604,7 @@ export async function ensureProgressiveBitmapForCurrentView() {
   if (previewPromise) {
     previewPromise.then(async (preview) => {
       if (!preview || !preview.bitmap || !acc || !actueel() || failed || cancelled) return;
-      const pw = preview.bitmap.width;
-      const ph = preview.bitmap.height;
-      let painted = 0;
-      for (const t of tiles) {
-        if (tilesLanded.has(t)) continue;
-        const r = previewSourceRect(t, fullW, fullH, pw, ph);
-        try { actx.drawImage(preview.bitmap, r.sx, r.sy, r.sw, r.sh, t.px, t.py, t.pw, t.ph); painted++; } catch {}
-      }
-      if (!painted || !acc) return;
-      perfMark(`first-view preview ${pw}x${ph} under ${painted} tegels`);
-      await publish();
+      if (paintPreviewUnderTiles(actx, preview.bitmap, tiles, tilesLanded, fullW, fullH)) await publish();
     });
   }
   let idx = 0;
