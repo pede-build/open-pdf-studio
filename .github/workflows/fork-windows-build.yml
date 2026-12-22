@@ -1,0 +1,73 @@
+# Fork-only build: the per-machine Windows installer, unsigned.
+#
+# Same steps as the windows-system job of release.yml, without the parts that
+# need OpenAEC's secrets: no Authenticode signing (Azure) and no updater
+# artifacts (minisign key). The app inside still trusts OpenAEC's updater key
+# and checks OpenAEC's releases, so official updates keep arriving.
+# Run by hand only (Actions > Fork Windows build > Run workflow).
+name: Fork Windows build (unsigned)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: open-pdf-studio
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.99.1' # same pin as release.yml (1.100 breaks tauri-build 2.6.2)
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build pdfium-worker sidecar and thumbnail handler
+        shell: pwsh
+        working-directory: .
+        run: |
+          cargo build --release -p pdfium-worker -p open-pdf-thumbnails
+          New-Item -ItemType Directory -Force open-pdf-studio/src-tauri/binaries | Out-Null
+          Copy-Item target/release/pdfium-worker.exe open-pdf-studio/src-tauri/binaries/pdfium-worker-x86_64-pc-windows-msvc.exe -Force
+          Copy-Item target/release/open_pdf_thumbnails.dll open-pdf-studio/src-tauri/binaries/open-pdf-thumbnails.dll -Force
+
+      - name: Collect Visual C++ runtime DLLs
+        shell: pwsh
+        run: node scripts/verzamel-vc-runtime.mjs
+
+      - name: Build the installer (no updater artifacts, no code signing)
+        shell: pwsh
+        run: |
+          Set-Content -Path src-tauri/tauri.fork.conf.json -Value '{"bundle":{"createUpdaterArtifacts":false}}'
+          npx tauri build --bundles nsis --config src-tauri/tauri.vcruntime.conf.json --config src-tauri/tauri.fork.conf.json
+
+      - name: Checksum
+        shell: pwsh
+        working-directory: .
+        run: Get-FileHash target/release/bundle/nsis/*-setup.exe -Algorithm SHA256 | Format-List
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-pdf-studio-windows-setup
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30
