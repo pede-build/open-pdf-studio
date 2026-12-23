@@ -5,7 +5,17 @@ import {
   firstViewPreviewScale,
   paintPreviewUnderTiles,
   previewSourceRect,
+  skipsColdOpenPreRender,
 } from './first-view-preview.js';
+
+test('the cold-open pre-render is skipped for a page with a lot of content', () => {
+  assert.equal(skipsColdOpenPreRender(273_220), true); // the Revu sheet: 19 s at 1.0
+  assert.equal(skipsColdOpenPreRender(250_001), true);
+  assert.equal(skipsColdOpenPreRender(250_000), false);
+  assert.equal(skipsColdOpenPreRender(40_000), false); // an ordinary page keeps it
+  assert.equal(skipsColdOpenPreRender(0), false); // unknown size keeps it
+  assert.equal(skipsColdOpenPreRender(undefined), false);
+});
 
 test('the preview goes under the tiles that have not landed, never over a landed one', () => {
   const drawn = [];

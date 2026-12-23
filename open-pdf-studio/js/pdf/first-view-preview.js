@@ -59,6 +59,27 @@ export function firstViewPreviewScale(pageWPt, pageHPt, targetScale) {
  * @param {number} previewH  preview bitmap height in pixels
  * @returns {{sx:number, sy:number, sw:number, sh:number}}
  */
+/**
+ * Page 1 content above which the loader skips its cold-open pre-render.
+ *
+ * That pre-render is a whole-page render at scale 1.0, started before PDF.js
+ * has parsed the file, and it is pinned to the same worker as every later
+ * render of page 1. Its picture is only used if it lands before PDF.js is
+ * done. On a sheet that is slow in PDFium (a 42 x 30 in Revu export with
+ * ~1,500 clip paths: 273 KB of content, 19 s at 1.0) it is never used, and
+ * the first-view preview and the real render wait behind it. Ordinary pages
+ * have far less content than this and keep the pre-render.
+ */
+export const PRE_RENDER_MAX_CONTENT_BYTES = 250_000;
+
+/**
+ * @param {number} contentBytes  compressed content size of page 1 (0 = unknown)
+ * @returns {boolean} true when the loader should skip its cold-open pre-render
+ */
+export function skipsColdOpenPreRender(contentBytes) {
+  return typeof contentBytes === 'number' && contentBytes > PRE_RENDER_MAX_CONTENT_BYTES;
+}
+
 export function previewSourceRect(tile, fullW, fullH, previewW, previewH) {
   const kx = previewW / fullW;
   const ky = previewH / fullH;
